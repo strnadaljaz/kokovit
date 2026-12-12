@@ -4,7 +4,6 @@ const privatePaths = [
     "Disallow: /admin",
     "Disallow: /api",
     "Disallow: /blagajna",
-    "Disallow: /povprasevanje",
 ];
 
 const searchCrawlerRules = [
