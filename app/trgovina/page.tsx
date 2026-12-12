@@ -62,15 +62,25 @@ const ProductCard = ({ product }: { product: StoreProduct }) => {
                         {formatPrice(product.basePrice)}
                     </span>
                 </div>
-                <p className="mb-4 text-sm font-semibold text-[#2d5016]">
+                <p className={`mb-4 text-sm font-semibold ${product.inStock ? "text-[#2d5016]" : "text-red-600"}`}>
                     {product.inStock ? "Na zalogi" : "Ni na zalogi"}
                 </p>
-                <a
-                    href={`/trgovina/substrat?productId=${product.id}`}
-                    className="inline-flex rounded-lg bg-[#2d5016] px-4 py-3 font-bold text-[#F5F5DC] transition hover:bg-[#4CAF50]"
-                >
-                    Izberi {product.name} in naroči
-                </a>
+                {product.inStock ? (
+                    <a
+                        href={`/trgovina/substrat?productId=${product.id}`}
+                        className="inline-flex rounded-lg bg-[#2d5016] px-4 py-3 font-bold text-[#F5F5DC] transition hover:bg-[#4CAF50]"
+                    >
+                        Naroči
+                    </a>
+                ) : (
+                    <button
+                        type="button"
+                        disabled
+                        className="inline-flex cursor-not-allowed rounded-lg bg-gray-400 px-4 py-3 font-bold text-[#F5F5DC]"
+                    >
+                        Naroči
+                    </button>
+                )}
             </div>
         </article>
     );
@@ -157,16 +167,13 @@ export default async function Store() {
                         <h1 className="text-4xl font-black tracking-tight text-[#F5F5DC] md:text-5xl">
                             Uradna spletna trgovina Kokovit
                         </h1>
-                        <p className="mt-4 max-w-3xl leading-relaxed text-[#F5F5DC]/90">
-                            Tukaj lahko naročite Kokovit substrat prek spleta. Izberite pakiranje za visoke grede, vrtove ali rastlinjake in preverite aktualno ceno.
-                        </p>
                     </header>
 
                     <section className="mb-16">
                         <div className="mb-7 flex items-center gap-4">
                             <div className="h-px flex-1 bg-[#F5F5DC]/25" />
                             <h2 className="text-2xl font-black text-[#F5F5DC] md:text-3xl">
-                                Pakiranja Kokovit substrata in cene
+                                Kokovit substrat
                             </h2>
                             <div className="h-px flex-1 bg-[#F5F5DC]/25" />
                         </div>
