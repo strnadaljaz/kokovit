@@ -2,6 +2,8 @@
 
 # txt files
 *.txt
+!app/robots.txt/
+!app/robots.txt/route.ts
 
 # pdf files
 *.pdf
