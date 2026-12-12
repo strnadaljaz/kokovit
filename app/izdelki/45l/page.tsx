@@ -10,7 +10,7 @@ export default function Page() {
 
     if (products.length === 0) return (<p>loading...</p>);
 
-    const product = products.find(p => p.name = "45l");
+    const product = products.find(p => p.name === "45l");
 
     if (!product) return (<p>error!</p>);
 

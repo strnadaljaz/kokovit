@@ -2,6 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { sitePages } from "@/lib/site-resources";
 
 export function proxy(request: NextRequest) {
+    const requestPath = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+    if (requestPath === "/povprasevanje") {
+        const destination = new URL("/trgovina", request.url);
+        destination.search = request.nextUrl.search;
+        return NextResponse.redirect(destination, 301);
+    }
+
+    if (requestPath !== "/" && request.nextUrl.pathname.endsWith("/")) {
+        const destination = new URL(requestPath, request.url);
+        destination.search = request.nextUrl.search;
+        return NextResponse.redirect(destination, 308);
+    }
+
     if (request.method !== "GET") {
         return NextResponse.next();
     }

@@ -1,12 +1,10 @@
 "use client";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
-import openNewPage from "../Functions/openNewPage";
 import { useProducts } from "@/Context/ProductsContext";
+import Link from "next/link";
 
 export default function Hero() {
     const { products } = useProducts();
-    const router = useRouter();
 
     if (products.length === 0) return <p>Loading…</p>;
 
@@ -15,12 +13,19 @@ export default function Hero() {
             <h1 className="text-4xl md:text-6xl font-extrabold text-center mb-6 bg-gradient-to-r from-[#F5F5DC] via-[#FFE4B5] to-[#F5F5DC] bg-clip-text text-transparent drop-shadow-lg">
                 Kokovit — naraven substrat, ki dela namesto vas
             </h1>
+            <Link
+                href="/trgovina"
+                className="mb-6 rounded-lg bg-[#F5F5DC] px-6 py-3 text-center font-bold text-[#2d5016] shadow-lg transition hover:scale-105"
+            >
+                Nakup Kokovit substrata v spletni trgovini
+            </Link>
 
             <div id="Domov" className="flex flex-col md:flex-row items-center justify-center w-full gap-8 md:gap-6 lg:gap-8 max-w-6xl">
                 {products.map(product => (
-                    <div
+                    <Link
                         key={product.id}
-                        className="w-full md:w-[30%] cursor-pointer transition-all duration-300 hover:scale-105 hover:-translate-y-2 animate-slide-up mt-6" onClick={() => openNewPage(router, product.name === 'Big bag' ? '/izdelki/bigbag' : `/izdelki/${product.name}`)}
+                        href={product.name === 'Big bag' ? '/izdelki/bigbag' : `/izdelki/${product.name}`}
+                        className="w-full md:w-[30%] cursor-pointer transition-all duration-300 hover:scale-105 hover:-translate-y-2 animate-slide-up mt-6"
                     >
                         <Image src={`/${product.image}`} alt={product.name} width={500} height={500} className="w-full h-[350px] sm:h-[400px] md:h-[450px] lg:h-[500px] object-contain" />
                         {
@@ -37,7 +42,7 @@ export default function Hero() {
                             )
                         }
 
-                    </div>
+                    </Link>
                 ))}
             </div>
         </div >
