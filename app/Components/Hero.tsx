@@ -13,12 +13,6 @@ export default function Hero() {
             <h1 className="text-4xl md:text-6xl font-extrabold text-center mb-6 bg-gradient-to-r from-[#F5F5DC] via-[#FFE4B5] to-[#F5F5DC] bg-clip-text text-transparent drop-shadow-lg">
                 Kokovit — naraven substrat, ki dela namesto vas
             </h1>
-            <Link
-                href="/trgovina"
-                className="mb-6 rounded-lg bg-[#F5F5DC] px-6 py-3 text-center font-bold text-[#2d5016] shadow-lg transition hover:scale-105"
-            >
-                Nakup Kokovit substrata v spletni trgovini
-            </Link>
 
             <div id="Domov" className="flex flex-col md:flex-row items-center justify-center w-full gap-8 md:gap-6 lg:gap-8 max-w-6xl">
                 {products.map(product => (
