@@ -21,4 +21,12 @@
       "database_id": "20ced588-a5a9-4b19-9400-16271ea6a8eb",
     },
   ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "kokovit",
+        "database_id": "20ced588-a5a9-4b19-9400-16271ea6a8eb",
+      },
+    ],
+  },
 }
