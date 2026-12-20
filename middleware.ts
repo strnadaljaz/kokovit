@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sitePages } from "@/lib/site-resources";
 
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
     const requestPath = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
     if (requestPath === "/povprasevanje") {
         const destination = new URL("/trgovina", request.url);
