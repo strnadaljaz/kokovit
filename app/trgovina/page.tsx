@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/server";
+import { getCloudflareEnv } from "@/lib/cloudflare";
+import { getProducts } from "@/lib/products";
 import { SITE_ORIGIN } from "@/lib/site-resources";
 import Footer from "../Components/Footer";
 import Navbar from "../Components/Navbar";
 import { formatPrice } from "@/lib/helper/formatPrice";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
     title: "Spletna trgovina Kokovit – substrat in cene",
@@ -21,13 +24,10 @@ export const metadata: Metadata = {
     },
 };
 
-type StoreProduct = {
-    id: number;
-    name: string;
-    inStock: boolean;
-    basePrice: number;
-    image: string;
-};
+type StoreProduct = Pick<
+    Awaited<ReturnType<typeof getProducts>>[number],
+    "id" | "name" | "inStock" | "basePrice" | "image"
+>;
 
 const ProductCard = ({ product }: { product: StoreProduct }) => {
     const imageUrl = product.image.startsWith("http")
@@ -90,29 +90,17 @@ export default async function Store() {
     let products: StoreProduct[] = [];
     let productsUnavailable = false;
 
-    if (
-        process.env.NEXT_PUBLIC_SUPABASE_URL &&
-        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-    ) {
-        const supabase = await createClient();
-        const { data: productData, error } = await supabase
-            .from("products")
-            .select("id, name, price, in_stock, img")
-            .order("id", { ascending: true });
-
-        if (error) {
-            console.error("Could not load products for the public shop:", error.message);
-            productsUnavailable = true;
-        } else {
-            products = (productData ?? []).map((product) => ({
-                id: product.id,
-                name: product.name,
-                inStock: product.in_stock,
-                basePrice: product.price,
-                image: product.img,
-            }));
-        }
-    } else {
+    try {
+        const { kokovit } = await getCloudflareEnv();
+        products = (await getProducts(kokovit)).map((product) => ({
+            id: product.id,
+            name: product.name,
+            inStock: product.inStock,
+            basePrice: product.basePrice,
+            image: product.image,
+        }));
+    } catch (error) {
+        console.error("Could not load products for the public shop:", error);
         productsUnavailable = true;
     }
 

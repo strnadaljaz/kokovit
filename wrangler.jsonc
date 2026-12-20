@@ -14,4 +14,11 @@
       "service": "kokovit",
     },
   ],
+  "d1_databases": [
+    {
+      "binding": "kokovit",
+      "database_name": "kokovit_database",
+      "database_id": "20ced588-a5a9-4b19-9400-16271ea6a8eb",
+    },
+  ],
 }

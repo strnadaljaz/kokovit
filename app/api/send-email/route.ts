@@ -1,7 +1,44 @@
 import nodemailer from "nodemailer";
 
+interface EmailPayload {
+    name: string;
+    email: string;
+    phone: string;
+    address: string;
+    postNumber: string;
+    city: string;
+    paymentString: string;
+    itemsString: string;
+    notes: string;
+}
+
+function isEmailPayload(value: unknown): value is EmailPayload {
+    return typeof value === "object" &&
+        value !== null &&
+        "name" in value && typeof value.name === "string" &&
+        "email" in value && typeof value.email === "string" &&
+        "phone" in value && typeof value.phone === "string" &&
+        "address" in value && typeof value.address === "string" &&
+        "postNumber" in value && typeof value.postNumber === "string" &&
+        "city" in value && typeof value.city === "string" &&
+        "paymentString" in value && typeof value.paymentString === "string" &&
+        "itemsString" in value && typeof value.itemsString === "string" &&
+        "notes" in value && typeof value.notes === "string";
+}
+
 export async function POST(req: Request) {
-    const { name, email, phone, address, postNumber, city, paymentString, itemsString, notes } = await req.json();
+    let payload: unknown;
+    try {
+        payload = await req.json();
+    } catch {
+        return Response.json({ success: false, error: "Invalid request." }, { status: 400 });
+    }
+
+    if (!isEmailPayload(payload)) {
+        return Response.json({ success: false, error: "Invalid request." }, { status: 400 });
+    }
+
+    const { name, email, phone, address, postNumber, city, paymentString, itemsString, notes } = payload;
 
     const transporter = nodemailer.createTransport({
         service: "gmail",

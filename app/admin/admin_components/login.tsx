@@ -1,7 +1,6 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type loginParams = {
     logIn: React.Dispatch<React.SetStateAction<boolean>>;
@@ -10,24 +9,60 @@ type loginParams = {
 const Login = ({ logIn }: loginParams) => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [wrongCredentials, setWrongCredentials] = useState(false);
+    const [loginError, setLoginError] = useState<string | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        void fetch("/api/admin/session")
+            .then(async (response) => {
+                if (!response.ok) return;
+                const session: unknown = await response.json();
+                if (
+                    typeof session === "object" &&
+                    session !== null &&
+                    "authenticated" in session &&
+                    session.authenticated === true
+                ) {
+                    logIn(true);
+                }
+            })
+            .catch((error: unknown) => {
+                console.error("Could not restore admin session:", error);
+            });
+    }, [logIn]);
 
     const checkCredentials = async () => {
-        const supabase = createClient();
-
-        const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-        });
-
-        if (error) {
-            setWrongCredentials(true);
+        setIsSubmitting(true);
+        try {
+            const response = await fetch("/api/admin/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password }),
+            });
+            if (!response.ok) {
+                const payload: unknown = await response.json().catch(() => null);
+                const message =
+                    typeof payload === "object" &&
+                    payload !== null &&
+                    "error" in payload &&
+                    typeof payload.error === "string"
+                        ? payload.error
+                        : "Prijava ni uspela.";
+                setLoginError(response.status === 401
+                    ? "Email ali geslo ni pravilno"
+                    : message);
+                logIn(false);
+                return;
+            }
+            setLoginError(null);
+            logIn(true);
+        } catch (error) {
+            console.error("Could not sign in admin:", error);
+            setLoginError("Prijava ni uspela. Poskusite znova.");
             logIn(false);
-            return;
+        } finally {
+            setIsSubmitting(false);
         }
-
-        setWrongCredentials(false);
-        logIn(true);
     };
 
     return (
@@ -82,17 +117,18 @@ const Login = ({ logIn }: loginParams) => {
 
                     <div>
                         <button
+                            disabled={isSubmitting}
                             className="w-full bg-[#4CAF50] hover:bg-[#43A047] text-white font-semibold py-2.5 px-4 mb-2 rounded-lg cursor-pointer shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
                             type="submit"
                         >
-                            Prijava
+                            {isSubmitting ? "Prijava..." : "Prijava"}
                         </button>
                     </div>
 
-                    {wrongCredentials && (
+                    {loginError && (
                         <div className="w-full text-center mt-4">
                             <p className="text-red-400 text-sm font-medium">
-                                Email ali geslo ni pravilno
+                                {loginError}
                             </p>
                         </div>
                     )}

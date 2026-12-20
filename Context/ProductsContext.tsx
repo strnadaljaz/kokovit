@@ -1,25 +1,8 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
 import { createContext, useCallback, ReactNode, useContext, useEffect, useState } from "react";
-
-interface Discount {
-    id: number;
-    quantity: number;
-    price: number;
-    productId: number;
-    freeQuantity?: number;
-    shipping?: number;
-}
-
-export interface Product {
-    id: number;
-    name: string;
-    inStock: boolean;
-    basePrice: number;
-    image: string;
-    discounts?: Discount[];
-}
+import type { Product } from "@/lib/products";
+export type { Product } from "@/lib/products";
 
 export interface ProductsContextValue {
     products: Product[];
@@ -42,66 +25,17 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     const refresh = useCallback(async () => {
         setLoading(true);
         setError(null);
-        const supabase = createClient();
-
-        const { data: productData, error: productError } = await supabase
-            .from("products")
-            .select("id, name, price, in_stock, img")
-            .order("id", { ascending: true });
-
-        if (productError) {
-            setError(productError.message);
+        try {
+            const response = await fetch("/api/products");
+            if (!response.ok) {
+                throw new Error("Could not load products.");
+            }
+            setProducts(await response.json() as Product[]);
+        } catch (loadError) {
+            setError(loadError instanceof Error ? loadError.message : "Could not load products.");
+        } finally {
             setLoading(false);
-            return;
         }
-
-        const productsWithoutDiscounts: Product[] = (productData ?? []).map(p => ({
-            id: p.id,
-            name: p.name,
-            inStock: p.in_stock,
-            basePrice: p.price,
-            image: p.img,
-        }));
-
-        setLoading(false);
-        setProducts(productsWithoutDiscounts);
-
-        const { data: discountData, error: discountError } = await supabase
-            .from("discounts")
-            .select("id, quantity, free_quantity, price, shipping, product_id")
-            .order("product_id", { ascending: true });
-
-        if (discountError) {
-            setError(discountError.message);
-            setLoading(false);
-            return;
-        }
-
-        const discountsByProduct = new Map<number, Discount[]>();
-
-        for (const d of discountData ?? []) {
-            const list = discountsByProduct.get(d.product_id) ?? [];
-            list.push({
-                id: d.id,
-                quantity: d.quantity,
-                price: d.price,
-                productId: d.product_id,
-                freeQuantity: d.free_quantity ?? undefined,
-                shipping: d.shipping ?? undefined,
-            });
-            discountsByProduct.set(d.product_id, list);
-        }
-
-        const mapped: Product[] = (productData ?? []).map(p => ({
-            id: p.id,
-            name: p.name,
-            inStock: p.in_stock,
-            basePrice: p.price,
-            image: p.img,
-            discounts: discountsByProduct.get(p.id) ?? [],
-        }));
-
-        setProducts(mapped);
     }, []);
 
     useEffect(() => {

@@ -4,7 +4,6 @@ import { useProducts } from "@/Context/ProductsContext";
 import Header from "./panel_components/header";
 import { useEffect, useState } from "react";
 import { ProductDraft, DiscountDraft } from "./panel_components/draftData";
-import { createClient } from "@/lib/supabase/client";
 
 const inputClassName =
     "w-full rounded-lg border border-white/10 bg-[#0F1115] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-[#4CAF50] focus:ring-1 focus:ring-[#4CAF50]";
@@ -12,10 +11,12 @@ const inputClassName =
 const labelClassName =
     "flex flex-col gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400";
 
-const Panel = () => {
+const Panel = ({ onLogout }: { onLogout: () => void }) => {
     const { products, refresh } = useProducts();
     const [hasChanged, setHasChanged] = useState(false);
     const [drafts, setDrafts] = useState<Record<string, ProductDraft>>({});
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
         const syncDrafts = () => {
@@ -123,108 +124,32 @@ const Panel = () => {
     };
 
     async function saveChanges() {
-        const supabase = createClient();
-
-        // 1) UPSERT PRODUKTOV (obstoječi + novi)
-        //    Shrani mapping: draftId -> pravi productId
-        const idMap = new Map<string, number>();
-
-        for (const [draftId, draft] of Object.entries(drafts)) {
-            const existing = products.find(p => String(p.id) === draftId);
-
-            const { data, error } = await supabase
-                .from("products")
-                .upsert(
-                    {
-                        ...(existing && { id: existing.id }),
-                        name: draft.name,
-                        price: draft.basePrice,
-                        in_stock: draft.inStock,
-                        img: draft.image,
-                    },
-                    { onConflict: "id" }
-                )
-                .select("id")
-                .single();
-
-            if (error) {
-                console.error("Napaka pri produktu:", draft.name, error);
-                return;
+        setIsSaving(true);
+        setSaveError(null);
+        try {
+            const response = await fetch("/api/admin/catalog", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    products: Object.entries(drafts).map(([draftId, draft]) => ({
+                        draftId,
+                        ...draft,
+                    })),
+                }),
+            });
+            if (!response.ok) {
+                const result = await response.json() as { error?: string };
+                throw new Error(result.error ?? "Napaka pri shranjevanju.");
             }
 
-            idMap.set(draftId, data.id);
+            await refresh();
+            setHasChanged(false);
+        } catch (error) {
+            console.error("Napaka pri shranjevanju kataloga:", error);
+            setSaveError(error instanceof Error ? error.message : "Napaka pri shranjevanju.");
+        } finally {
+            setIsSaving(false);
         }
-
-        // 2) UPSERT DISCOUNTOV za vsak produkt
-        //    + pobriši discounte, ki so bili prej, pa jih ni več
-        for (const [draftId, draft] of Object.entries(drafts)) {
-            const productId = idMap.get(draftId);
-            if (productId === undefined) continue;
-
-            // 2a) Upsert discountov, ki so v draftu
-            const discountRows = draft.discounts.map(d => ({
-                ...(d.id !== undefined && { id: d.id }),
-                quantity: d.quantity,
-                price: d.price,
-                free_quantity: d.freeQuantity ?? null,
-                shipping: d.shipping ?? null,
-                product_id: productId,
-            }));
-
-            if (discountRows.length > 0) {
-                const { error } = await supabase
-                    .from("discounts")
-                    .upsert(discountRows, { onConflict: "id" });
-
-                if (error) {
-                    console.error("Napaka pri discountih:", error);
-                    return;
-                }
-            }
-
-            // 2b) Pobriši discounte, ki so bili prej v bazi, pa jih ni več v draftu
-            const existingProduct = products.find(p => String(p.id) === draftId);
-            const previousDiscountIds = existingProduct?.discounts?.map(d => d.id) ?? [];
-            const currentDiscountIds = new Set(
-                draft.discounts.map(d => d.id).filter((id): id is number => id !== undefined)
-            );
-            const discountsToDelete = previousDiscountIds.filter(
-                id => !currentDiscountIds.has(id)
-            );
-
-            if (discountsToDelete.length > 0) {
-                const { error } = await supabase
-                    .from("discounts")
-                    .delete()
-                    .in("id", discountsToDelete);
-
-                if (error) {
-                    console.error("Napaka pri brisanju discountov:", error);
-                    return;
-                }
-            }
-        }
-
-        // 3) POBRIŠI PRODUKTE, ki so bili prej, pa jih ni več v draftih
-        const draftIds = new Set(Object.keys(drafts));
-        const productsToDelete = products
-            .filter(p => !draftIds.has(String(p.id)))
-            .map(p => p.id);
-
-        if (productsToDelete.length > 0) {
-            const { error } = await supabase
-                .from("products")
-                .delete()
-                .in("id", productsToDelete);
-
-            if (error) {
-                console.error("Napaka pri brisanju produktov:", error);
-                return;
-            }
-        }
-
-        // 4) PONOVNO NALOŽI IZ BAZE
-        await refresh();
     }
 
     return (
@@ -242,21 +167,43 @@ const Panel = () => {
                         </p>
                         <h2 className="text-3xl font-bold tracking-tight">Produkti</h2>
                     </div>
-                    {hasChanged && (
+                    <div className="flex gap-3">
                         <button
                             type="button"
-                            className="cursor-pointer rounded-xl bg-[#4CAF50] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-green-950/30 transition hover:bg-[#43A047]"
-                            onClick={() => {
-                                saveChanges();
-                                setHasChanged(false);
+                            disabled={isSaving}
+                            className="cursor-pointer rounded-xl border border-white/15 px-5 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/5"
+                            onClick={async () => {
+                                try {
+                                    const response = await fetch("/api/admin/logout", { method: "POST" });
+                                    if (!response.ok) throw new Error("Odjava ni uspela.");
+                                    onLogout();
+                                } catch (error) {
+                                    console.error("Could not sign out admin:", error);
+                                    setSaveError("Odjava ni uspela.");
+                                }
                             }}
                         >
-                            Shrani
+                            Odjava
                         </button>
-                    )}
+                        {hasChanged && (
+                            <button
+                                type="button"
+                                disabled={isSaving}
+                                className="cursor-pointer rounded-xl bg-[#4CAF50] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-green-950/30 transition hover:bg-[#43A047] disabled:cursor-wait disabled:opacity-60"
+                                onClick={() => void saveChanges()}
+                            >
+                                {isSaving ? "Shranjevanje..." : "Shrani"}
+                            </button>
+                        )}
+                    </div>
                 </div>
+                {saveError && (
+                    <p role="alert" className="mb-6 rounded-lg border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+                        {saveError}
+                    </p>
+                )}
 
-                <div className="space-y-6">
+                <fieldset disabled={isSaving} className="w-full space-y-6 border-0 p-0">
                     {Object.entries(drafts).map(([draftId, draft]) => {
                         const product = products.find(p => String(p.id) === draftId);
                         const isNew = draft._tempId !== undefined;
@@ -311,7 +258,10 @@ const Panel = () => {
                                                 value={draft.basePrice}
                                                 onChange={(e) =>
                                                     updateDraft(draftId, {
-                                                        basePrice: Number(e.target.value),
+                                                        basePrice:
+                                                            e.target.value === ""
+                                                                ? ""
+                                                                : Number(e.target.value),
                                                     })
                                                 }
                                             />
@@ -397,7 +347,10 @@ const Panel = () => {
                                                                     value={discount.quantity}
                                                                     onChange={(e) =>
                                                                         updateDiscount(draftId, discountIndex, {
-                                                                            quantity: Number(e.target.value),
+                                                                            quantity:
+                                                                                e.target.value === ""
+                                                                                    ? ""
+                                                                                    : Number(e.target.value),
                                                                         })
                                                                     }
                                                                 />
@@ -412,7 +365,10 @@ const Panel = () => {
                                                                     value={discount.price}
                                                                     onChange={(e) =>
                                                                         updateDiscount(draftId, discountIndex, {
-                                                                            price: Number(e.target.value),
+                                                                            price:
+                                                                                e.target.value === ""
+                                                                                    ? ""
+                                                                                    : Number(e.target.value),
                                                                         })
                                                                     }
                                                                 />
@@ -474,7 +430,7 @@ const Panel = () => {
                     >
                         Dodaj produkt
                     </button>
-                </div>
+                </fieldset>
             </main >
         </div >
     );
